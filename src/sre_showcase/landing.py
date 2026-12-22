@@ -48,6 +48,156 @@ SRE_AGENT_VALUE = {
     "ai-inference-gateway": "Correlates model endpoint loss with provider, policy, and cost boundaries.",
 }
 
+APPLICATION_OVERVIEW = {
+    "retail-checkout": (
+        "Processes synthetic purchases and depends on payment authorization. "
+        "Its availability and latency objectives protect the point where "
+        "customer intent becomes revenue."
+    ),
+    "inventory-service": (
+        "Reserves stock for checkout and fulfillment through the simulated "
+        "inventory database. Incorrect or unavailable reservations can reject "
+        "valid orders or allow overselling."
+    ),
+    "order-fulfillment": (
+        "Dispatches paid orders to warehouses through the fulfillment queue. "
+        "Application errors delay already-paid orders and threaten warehouse "
+        "commitments."
+    ),
+    "payments-api": (
+        "Authorizes synthetic payments against a latency-sensitive card "
+        "processor context. The service protects payment completion while "
+        "keeping cardholder data outside the exercise."
+    ),
+    "banking-ledger": (
+        "Posts synthetic ledger entries with strict readiness and audit "
+        "expectations. An unhealthy revision can interrupt balance updates "
+        "and regulated transaction processing."
+    ),
+    "claims-processing": (
+        "Accepts synthetic insurance claims and depends on a document service. "
+        "Dependency loss stops claim intake and increases policyholder "
+        "resolution time."
+    ),
+    "patient-scheduling": (
+        "Books synthetic appointments against provider-calendar availability. "
+        "Slow booking reduces access to care and shifts demand to the contact "
+        "center."
+    ),
+    "airline-reservation": (
+        "Creates synthetic seat reservations against seat-inventory context. "
+        "Errors prevent purchase completion and can create inconsistent "
+        "capacity views."
+    ),
+    "media-streaming": (
+        "Starts synthetic playback sessions through content-delivery context. "
+        "Startup delay drives viewer abandonment even when the request "
+        "eventually succeeds."
+    ),
+    "logistics-tracking": (
+        "Records synthetic shipment locations through the tracking event "
+        "stream. Failed updates create stale visibility and hide delivery "
+        "exceptions."
+    ),
+    "iot-ingestion": (
+        "Accepts synthetic device telemetry and represents the entry point for "
+        "manufacturing and predictive-maintenance signals. Ingestion errors "
+        "create data gaps."
+    ),
+    "data-pipeline": (
+        "Starts synthetic analytical jobs against warehouse context. "
+        "Dependency failure makes reports and machine-learning features stale."
+    ),
+    "identity-access": (
+        "Evaluates synthetic access requests through identity-provider "
+        "context. Readiness loss can block every dependent protected "
+        "application."
+    ),
+    "collaboration-api": (
+        "Publishes synthetic messages through message-broker context. Latency "
+        "delays time-sensitive collaboration and notifications while requests "
+        "may still succeed."
+    ),
+    "ai-inference-gateway": (
+        "Routes synthetic inference requests to model-endpoint context while "
+        "enforcing provider, policy, and cost boundaries. Endpoint loss stalls "
+        "AI-assisted workflows."
+    ),
+}
+
+EXPECTED_OUTCOME = {
+    "retail-checkout": (
+        "Identify payment dependency loss without confusing it with process "
+        "failure. Recover checkout and complete three synthetic purchases "
+        "below 450 ms without changing the payment provider."
+    ),
+    "inventory-service": (
+        "Distinguish a healthy application from database dependency failure. "
+        "Restore a synthetic reservation below 500 ms and confirm adjacent "
+        "checkout and fulfillment failures stop."
+    ),
+    "order-fulfillment": (
+        "Identify whether dispatch errors originate in application code, a "
+        "revision, or the queue boundary. Restore dispatch below 800 ms without "
+        "replaying production orders."
+    ),
+    "payments-api": (
+        "Detect a latency breach even when requests return HTTP 200. Restore "
+        "three synthetic authorizations below 300 ms with no error regression "
+        "or payment-data exposure."
+    ),
+    "banking-ledger": (
+        "Separate liveness from readiness, identify the affected revision, and "
+        "restore a synthetic ledger operation below 250 ms without accessing "
+        "ledger records."
+    ),
+    "claims-processing": (
+        "Diagnose document-service unavailability, restore a synthetic claim "
+        "below 1,000 ms, and prove that no documents or personal data entered "
+        "the investigation."
+    ),
+    "patient-scheduling": (
+        "Detect sustained latency before full outage, restore three bookings "
+        "below 600 ms, and keep patient and clinical data outside telemetry."
+    ),
+    "airline-reservation": (
+        "Isolate application or revision failure, restore three reservations "
+        "below 700 ms, and avoid booking replay or inventory mutation."
+    ),
+    "media-streaming": (
+        "Detect p95 startup latency above 350 ms, restore three sessions below "
+        "the objective, and avoid increasing playback errors."
+    ),
+    "logistics-tracking": (
+        "Identify stream dependency loss, restore three location updates below "
+        "900 ms, and confirm freshness resumes without replaying external "
+        "events."
+    ),
+    "iot-ingestion": (
+        "Identify application or revision error, restore three telemetry "
+        "operations below 400 ms, and keep production device data outside the "
+        "exercise."
+    ),
+    "data-pipeline": (
+        "Diagnose warehouse unavailability, restore a synthetic job start "
+        "below 1,500 ms, and avoid modifying or retrying real jobs."
+    ),
+    "identity-access": (
+        "Distinguish readiness failure from process failure, restore an access "
+        "evaluation below 200 ms, and preserve identity and token "
+        "confidentiality."
+    ),
+    "collaboration-api": (
+        "Detect publish latency above 300 ms, restore three messages below the "
+        "objective, and avoid message-content or queue access."
+    ),
+    "ai-inference-gateway": (
+        "Identify endpoint dependency failure, restore three inference "
+        "operations below 1,200 ms, and preserve prompt, output, safety, and "
+        "credential boundaries."
+    ),
+}
+
 PORTFOLIO_ORDER = [
     "Commerce and retail",
     "Financial services",
@@ -110,7 +260,7 @@ def _render_rows(
                   </td>
                   <td data-label="Links">
                     <div class="actions">
-                      <a class="action primary" href="{escape(application_url)}app">Open app</a>
+                      <a class="action primary" href="{escape(application_url)}app">View application details</a>
                       <a class="action" href="{escape(application_url)}docs">API</a>
                       <a class="action" href="{escape(runbook_url)}">Runbook</a>
                     </div>
@@ -398,6 +548,8 @@ def render_application_page(request: Request, scenario: AppScenario) -> str:
     runbook_url = f"{REPOSITORY_URL}/blob/main/{scenario.runbook}"
     portfolio = PORTFOLIOS[scenario.slug]
     sre_value = SRE_AGENT_VALUE[scenario.slug]
+    application_overview = APPLICATION_OVERVIEW[scenario.slug]
+    expected_outcome = EXPECTED_OUTCOME[scenario.slug]
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -497,9 +649,14 @@ def render_application_page(request: Request, scenario: AppScenario) -> str:
     .metric strong {{ display: block; margin-top: 7px; color: var(--brand-dark); font-family: Georgia, serif; font-size: 1.7rem; font-weight: 500; }}
     .grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }}
     .panel {{ padding: 28px; }}
+    .panel.wide {{ grid-column: 1 / -1; }}
     .panel-label {{ color: var(--accent); font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }}
     .panel h2 {{ margin: 10px 0 12px; font-family: Georgia, serif; font-size: 1.7rem; font-weight: 500; letter-spacing: -.025em; }}
     .panel p {{ margin: 0; color: var(--muted); }}
+    .profile {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin: 18px 0 0; }}
+    .profile div {{ min-width: 0; }}
+    .profile dt {{ color: var(--muted); font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }}
+    .profile dd {{ margin: 5px 0 0; color: var(--brand-dark); font-weight: 700; overflow-wrap: anywhere; }}
     .workflow {{ margin: 22px 0; padding: 24px 28px; }}
     .steps {{ display: grid; grid-template-columns: repeat(6,1fr); gap: 10px; margin-top: 18px; }}
     .step {{ position: relative; padding-top: 32px; color: var(--muted); font-size: .76rem; }}
@@ -551,7 +708,9 @@ def render_application_page(request: Request, scenario: AppScenario) -> str:
       .metric {{ padding: 18px; }}
       .metric strong {{ font-size: 1.35rem; }}
       .grid {{ grid-template-columns: 1fr; }}
+      .panel.wide {{ grid-column: auto; }}
       .panel {{ padding: 22px; }}
+      .profile {{ grid-template-columns: 1fr 1fr; }}
       .steps {{ grid-template-columns: 1fr 1fr 1fr; row-gap: 22px; }}
       .actions {{ display: grid; grid-template-columns: 1fr 1fr; }}
     }}
@@ -587,12 +746,28 @@ def render_application_page(request: Request, scenario: AppScenario) -> str:
       <div class="metric"><span>Dependency</span><strong>{escape(scenario.dependency)}</strong></div>
     </section>
     <section class="grid">
+      <article class="panel wide">
+        <div class="panel-label">Application overview</div>
+        <h2>What this service does</h2>
+        <p>{escape(application_overview)}</p>
+        <dl class="profile">
+          <div><dt>Business operation</dt><dd>{escape(scenario.operation)}</dd></div>
+          <div><dt>Primary dependency</dt><dd>{escape(scenario.dependency)}</dd></div>
+          <div><dt>Telemetry identity</dt><dd>{escape(scenario.slug)}</dd></div>
+          <div><dt>Incident simulation</dt><dd>{escape(scenario.default_fault.replace("-", " ").title())}</dd></div>
+        </dl>
+      </article>
       <article class="panel">
         <div class="panel-label">Business impact</div>
         <h2>Why the incident matters</h2>
         <p>{escape(scenario.business_impact)}</p>
       </article>
       <article class="panel">
+        <div class="panel-label">Recovery target</div>
+        <h2>Expected outcome</h2>
+        <p>{escape(expected_outcome)}</p>
+      </article>
+      <article class="panel wide">
         <div class="panel-label">Azure SRE Agent</div>
         <h2>How the agent helps</h2>
         <p>{escape(sre_value)}</p>

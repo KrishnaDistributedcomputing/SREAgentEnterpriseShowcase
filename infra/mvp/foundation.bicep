@@ -6,45 +6,89 @@ metadata description = 'Creates the resource group, cost budget, and shared Azur
 @description('Email address that receives Azure Monitor notifications. No action group is created when omitted.')
 param alertEmail string?
 
+@description('Short name displayed for the Azure Monitor action group.')
+@minLength(1)
+@maxLength(12)
+param actionGroupShortName string
+
+@description('Application Insights telemetry sampling percentage.')
+@minValue(0)
+@maxValue(100)
+param applicationInsightsSamplingPercentage int
+
 @description('Monthly MVP budget amount in the subscription billing currency.')
 @minValue(1)
-param budgetAmount int = 85
+param budgetAmount int
+
+@description('Actual-cost percentage that triggers the first budget notification.')
+@minValue(1)
+@maxValue(1000)
+param budgetActualFirstThreshold int
 
 @description('First day of the budget period in YYYY-MM-DD format.')
 param budgetStartDate string
 
 @description('Email addresses that receive cost budget notifications. No budget is created when empty.')
-param budgetContactEmails array = []
+param budgetContactEmails array
+
+@description('Actual-cost percentage that triggers the final budget notification.')
+@minValue(1)
+@maxValue(1000)
+param budgetActualFinalThreshold int
+
+@description('Actual-cost percentage that triggers the second budget notification.')
+@minValue(1)
+@maxValue(1000)
+param budgetActualSecondThreshold int
+
+@description('Forecasted-cost percentage that triggers the budget notification.')
+@minValue(1)
+@maxValue(1000)
+param budgetForecastThreshold int
 
 @description('Short environment name used in resource names.')
 @minLength(2)
 @maxLength(12)
-param environmentName string = 'mvp'
+param environmentName string
 
 @description('Azure region for the resource group and platform resources.')
-param location string = deployment().location
+param location string
 
 @description('Log Analytics retention period in days.')
 @minValue(30)
-param logRetentionDays int = 30
+param logRetentionDays int
+
+@description('Log Analytics workspace pricing tier.')
+param logAnalyticsSkuName string
 
 @description('Name of the resource group that contains the showcase.')
 param resourceGroupName string
 
+@description('Azure Container Registry pricing tier.')
+param registrySkuName string
+
 @description('Short prefix used in resource names.')
 @minLength(2)
 @maxLength(12)
-param resourcePrefix string = 'sre'
+param resourcePrefix string
 
 @description('Create a resource-group-scoped monthly cost budget when contact emails are supplied.')
-param shouldCreateBudget bool = true
+param shouldCreateBudget bool
+
+@description('Enable public network access for telemetry ingestion.')
+param shouldEnablePublicTelemetryIngestion bool
+
+@description('Enable public network access for telemetry queries.')
+param shouldEnablePublicTelemetryQuery bool
+
+@description('Enable public network access for the container registry.')
+param shouldEnableRegistryPublicNetworkAccess bool
+
+@description('Enable zone redundancy for the container registry when the selected SKU and region support it.')
+param shouldEnableRegistryZoneRedundancy bool
 
 @description('Azure resource tags applied to every supported resource.')
-param tags object = {
-  application: 'sre-agent-enterprise-showcase'
-  environment: environmentName
-  managedBy: 'bicep'
-}
+param tags object
 
 resource showcaseResourceGroup 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: resourceGroupName
@@ -73,7 +117,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-05-01' = if (shouldCreateBud
         contactRoles: []
         enabled: true
         operator: 'GreaterThanOrEqualTo'
-        threshold: 50
+        threshold: budgetActualFirstThreshold
         thresholdType: 'Actual'
       }
       Actual_75_Percent: {
@@ -82,7 +126,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-05-01' = if (shouldCreateBud
         contactRoles: []
         enabled: true
         operator: 'GreaterThanOrEqualTo'
-        threshold: 75
+        threshold: budgetActualSecondThreshold
         thresholdType: 'Actual'
       }
       Forecast_90_Percent: {
@@ -91,7 +135,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-05-01' = if (shouldCreateBud
         contactRoles: []
         enabled: true
         operator: 'GreaterThanOrEqualTo'
-        threshold: 90
+        threshold: budgetForecastThreshold
         thresholdType: 'Forecasted'
       }
       Actual_100_Percent: {
@@ -100,7 +144,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-05-01' = if (shouldCreateBud
         contactRoles: []
         enabled: true
         operator: 'GreaterThanOrEqualTo'
-        threshold: 100
+        threshold: budgetActualFinalThreshold
         thresholdType: 'Actual'
       }
     }
@@ -115,11 +159,19 @@ module platform './modules/platform.bicep' = {
   name: 'platform-${environmentName}'
   scope: showcaseResourceGroup
   params: {
+    actionGroupShortName: actionGroupShortName
     alertEmail: alertEmail
+    applicationInsightsSamplingPercentage: applicationInsightsSamplingPercentage
     environmentName: environmentName
     location: location
     logRetentionDays: logRetentionDays
+    logAnalyticsSkuName: logAnalyticsSkuName
+    registrySkuName: registrySkuName
     resourcePrefix: resourcePrefix
+    shouldEnablePublicTelemetryIngestion: shouldEnablePublicTelemetryIngestion
+    shouldEnablePublicTelemetryQuery: shouldEnablePublicTelemetryQuery
+    shouldEnableRegistryPublicNetworkAccess: shouldEnableRegistryPublicNetworkAccess
+    shouldEnableRegistryZoneRedundancy: shouldEnableRegistryZoneRedundancy
     tags: tags
   }
 }

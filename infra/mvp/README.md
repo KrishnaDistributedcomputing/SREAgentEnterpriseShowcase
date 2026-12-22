@@ -53,16 +53,22 @@ $env:DEMO_API_KEY = "REPLACE_WITH_RANDOM_SECRET"
 
 Copy [`foundation.bicepparam`](foundation.bicepparam) to an
 environment-specific file. Replace the owner, email, cost center, expiry date,
-and budget start date.
+budget start date, and Azure region. Every foundation input is declared in the
+parameter file, including resource naming, SKUs, retention, sampling, network
+access, budget thresholds, and tags.
 
-Preview the subscription deployment:
+Set the subscription deployment metadata location to the same region selected
+by the `location` parameter, then preview the deployment:
 
 ```powershell
+$location = "westus2"
+
 az deployment sub what-if `
   --name "sre-mvp-foundation" `
-  --location "westus2" `
+  --location $location `
   --template-file "infra/mvp/foundation.bicep" `
-  --parameters "infra/mvp/foundation.bicepparam"
+  --parameters "infra/mvp/foundation.bicepparam" `
+  --parameters location=$location
 ```
 
 Deploy and capture its outputs:
@@ -70,15 +76,20 @@ Deploy and capture its outputs:
 ```powershell
 $foundation = az deployment sub create `
   --name "sre-mvp-foundation" `
-  --location "westus2" `
+  --location $location `
   --template-file "infra/mvp/foundation.bicep" `
-  --parameters "infra/mvp/foundation.bicepparam" |
+  --parameters "infra/mvp/foundation.bicepparam" `
+  --parameters location=$location |
   ConvertFrom-Json
 
 $outputs = $foundation.properties.outputs
 $resourceGroupName = $outputs.resourceGroupName.value
 $registryName = $outputs.registryName.value
 ```
+
+Generated resource names are deterministic functions of `resourcePrefix`,
+`environmentName`, and the resource group. Resource names do not contain a
+fixed region code.
 
 Foundation outputs include:
 
@@ -109,8 +120,20 @@ Update `imageNameAndTag` during the workload deployment.
 
 ## Stage 3: Deploy the fleet and monitoring
 
-The parameter example contains readable placeholders. The command below uses the
-actual foundation outputs so resource names cannot drift:
+Copy [`workload.bicepparam`](workload.bicepparam) to an environment-specific
+file. It exposes every workload input:
+
+| Configuration group | Inputs |
+|---------------------|--------|
+| Deployment | Region, environment, image tag, resource names, and tags |
+| Applications | All 15 slugs and their p95 latency objectives |
+| Container Apps | Ingress, port, CPU, memory, probes, replicas, and concurrency |
+| Availability | Test locations, frequency, timeout, retry, SSL, and alert behavior |
+| Log alerts | Error threshold, severities, evaluation periods, window, and mute duration |
+| Governance | Monitored application set, request floor, fault controls, and monitoring switch |
+
+The command below uses the actual foundation outputs so resource names cannot
+drift. The workload uses the same parameter-driven region:
 
 ```powershell
 az deployment group what-if `
@@ -124,6 +147,7 @@ az deployment group what-if `
     containerAppsEnvironmentName=$outputs.containerAppsEnvironmentResourceName.value `
     actionGroupName=$outputs.actionGroupResourceName.value `
     imageNameAndTag="sre-showcase:latest" `
+    location=$location `
     demoApiKey="$env:DEMO_API_KEY"
 
 $workload = az deployment group create `
@@ -137,6 +161,7 @@ $workload = az deployment group create `
     containerAppsEnvironmentName=$outputs.containerAppsEnvironmentResourceName.value `
     actionGroupName=$outputs.actionGroupResourceName.value `
     imageNameAndTag="sre-showcase:latest" `
+    location=$location `
     demoApiKey="$env:DEMO_API_KEY" |
   ConvertFrom-Json
 ```
@@ -152,8 +177,8 @@ The workload template enables monitoring for four representative applications:
 | Payments API | Latency | Latency, errors, readiness |
 | Banking Ledger | Not ready | Latency, errors, readiness |
 
-Change `monitoredApplicationSlugs` to adjust the monitored set. Every value must
-match one of the 15 application slugs.
+Change `monitoredApplicationSlugs` in the workload parameter file to adjust the
+monitored set. Every value must match a slug in `applicationConfigurations`.
 
 ## Stage 4: Verify telemetry and alerts
 
@@ -175,7 +200,7 @@ For each monitored application:
 7. Confirm latency and error alert rules are enabled.
 
 Scheduled-query alerts require enough requests to meet
-`minimumAlertRequestCount`, which defaults to 20.
+`minimumAlertRequestCount`. The example parameter file sets it to 20.
 
 ## Stage 5: Deploy Azure SRE Agent
 
@@ -202,8 +227,10 @@ to alert display names beginning with `SRE-SHOWCASE`.
 
 ## MVP operating controls
 
-* Keep `minimumReplicas=0` outside scheduled demonstrations.
-* Set it to `1` only when live navigation speed is required.
+* Keep `containerAppConfiguration.minimumReplicas` at `0` outside scheduled
+  demonstrations.
+* Set `containerAppConfiguration.minimumReplicas` to `1` only when live
+  navigation speed is required.
 * Keep fault injection disabled until a controlled exercise begins.
 * Use an immutable image tag for customer-facing evaluations.
 * Keep alert and availability scope limited to the representative applications.

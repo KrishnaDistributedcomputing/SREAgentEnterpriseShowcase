@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from sre_showcase import create_app
 from sre_showcase.catalog import list_scenarios
+from sre_showcase.landing import APPLICATION_OVERVIEW, EXPECTED_OUTCOME
 
 SCENARIOS = list_scenarios()
 
@@ -17,9 +18,15 @@ def test_application_contract(slug: str) -> None:
         assert landing.status_code == 200
         assert landing.headers["content-type"].startswith("text/html")
         assert "Azure SRE Agent Enterprise Showcase" in landing.text
+        assert "View application details" in landing.text
+        assert ">Open app<" not in landing.text
         application_page = client.get("/app")
         assert application_page.status_code == 200
         assert scenario.name in application_page.text
+        assert APPLICATION_OVERVIEW[scenario.slug] in application_page.text
+        assert EXPECTED_OUTCOME[scenario.slug] in application_page.text
+        assert scenario.operation in application_page.text
+        assert scenario.dependency in application_page.text
         assert "How the agent helps" in application_page.text
         assert client.get("/api/metadata").status_code == 200
         assert client.get("/health/live").json() == {"status": "alive"}

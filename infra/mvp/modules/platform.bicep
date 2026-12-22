@@ -6,6 +6,12 @@ metadata description = 'Deploys shared identity, registry, observability, and Co
 @description('Email address that receives Azure Monitor action group notifications. No action group is created when omitted.')
 param alertEmail string?
 
+@description('Short name displayed for the Azure Monitor action group.')
+param actionGroupShortName string
+
+@description('Application Insights telemetry sampling percentage.')
+param applicationInsightsSamplingPercentage int
+
 @description('Short environment name used in resource names.')
 @minLength(2)
 @maxLength(12)
@@ -18,10 +24,28 @@ param location string
 @minValue(30)
 param logRetentionDays int
 
+@description('Log Analytics workspace pricing tier.')
+param logAnalyticsSkuName string
+
+@description('Azure Container Registry pricing tier.')
+param registrySkuName string
+
 @description('Short prefix used in resource names.')
 @minLength(2)
 @maxLength(12)
 param resourcePrefix string
+
+@description('Enable public network access for telemetry ingestion.')
+param shouldEnablePublicTelemetryIngestion bool
+
+@description('Enable public network access for telemetry queries.')
+param shouldEnablePublicTelemetryQuery bool
+
+@description('Enable public network access for the container registry.')
+param shouldEnableRegistryPublicNetworkAccess bool
+
+@description('Enable zone redundancy for the container registry when the selected SKU and region support it.')
+param shouldEnableRegistryZoneRedundancy bool
 
 @description('Azure resource tags applied to every supported resource.')
 param tags object
@@ -45,14 +69,14 @@ resource registry 'Microsoft.ContainerRegistry/registries@2023-11-01-preview' = 
   location: location
   tags: tags
   sku: {
-    name: 'Basic'
+    name: registrySkuName
   }
   properties: {
     adminUserEnabled: false
     anonymousPullEnabled: false
     dataEndpointEnabled: false
-    publicNetworkAccess: 'Enabled'
-    zoneRedundancy: 'Disabled'
+    publicNetworkAccess: shouldEnableRegistryPublicNetworkAccess ? 'Enabled' : 'Disabled'
+    zoneRedundancy: shouldEnableRegistryZoneRedundancy ? 'Enabled' : 'Disabled'
     policies: {
       exportPolicy: {
         status: 'disabled'
@@ -96,11 +120,11 @@ resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
     features: {
       enableLogAccessUsingOnlyResourcePermissions: true
     }
-    publicNetworkAccessForIngestion: 'Enabled'
-    publicNetworkAccessForQuery: 'Enabled'
+    publicNetworkAccessForIngestion: shouldEnablePublicTelemetryIngestion ? 'Enabled' : 'Disabled'
+    publicNetworkAccessForQuery: shouldEnablePublicTelemetryQuery ? 'Enabled' : 'Disabled'
     retentionInDays: logRetentionDays
     sku: {
-      name: 'PerGB2018'
+      name: logAnalyticsSkuName
     }
   }
 }
@@ -117,10 +141,10 @@ resource applicationInsights 'Microsoft.Insights/components@2020-02-02' = {
     ForceCustomerStorageForProfiler: false
     IngestionMode: 'LogAnalytics'
     RetentionInDays: logRetentionDays
-    SamplingPercentage: 100
+    SamplingPercentage: applicationInsightsSamplingPercentage
     WorkspaceResourceId: logAnalytics.id
-    publicNetworkAccessForIngestion: 'Enabled'
-    publicNetworkAccessForQuery: 'Enabled'
+    publicNetworkAccessForIngestion: shouldEnablePublicTelemetryIngestion ? 'Enabled' : 'Disabled'
+    publicNetworkAccessForQuery: shouldEnablePublicTelemetryQuery ? 'Enabled' : 'Disabled'
   }
 }
 
@@ -157,7 +181,7 @@ resource actionGroup 'Microsoft.Insights/actionGroups@2023-01-01' = if (!empty(a
     ]
     enabled: true
     eventHubReceivers: []
-    groupShortName: take('${resourcePrefix}${environmentName}', 12)
+    groupShortName: actionGroupShortName
     itsmReceivers: []
     logicAppReceivers: []
     smsReceivers: []

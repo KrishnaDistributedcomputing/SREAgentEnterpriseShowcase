@@ -3,81 +3,11 @@ targetScope = 'resourceGroup'
 metadata name = 'SRE Agent Showcase MVP Workload'
 metadata description = 'Deploys the 15 application fleet with MVP alerts and availability tests.'
 
-@description('Name of the existing Azure Monitor action group. Alert actions are omitted when not supplied.')
-param actionGroupName string?
+@description('Name of the existing Azure Monitor action group.')
+param actionGroupName string = 'ag-sre-mvp'
 
-@description('Name of the existing workspace-based Application Insights resource.')
-param applicationInsightsName string
-
-@description('Name of the existing Container Apps environment.')
-param containerAppsEnvironmentName string
-
-@secure()
-@description('Fault-control key stored as a Container Apps secret.')
-param demoApiKey string
-
-@description('Short environment name used in resource names and telemetry.')
-@minLength(2)
-@maxLength(12)
-param environmentName string = 'mvp'
-
-@description('Enable bounded fault injection in the non-production showcase.')
-param isFaultInjectionEnabled bool = false
-
-@description('Container image name and tag in the existing registry.')
-param imageNameAndTag string = 'sre-showcase:latest'
-
-@description('Azure region for application, alert, and availability resources.')
-param location string = resourceGroup().location
-
-@allowed([
-  0
-  1
-])
-@description('Minimum replicas per application. Use one only during scheduled demonstrations.')
-param minimumReplicas int = 0
-
-@description('Application slugs that receive MVP latency, error, and availability monitoring.')
-param monitoredApplicationSlugs array = [
-  'retail-checkout'
-  'order-fulfillment'
-  'payments-api'
-  'banking-ledger'
-]
-
-@description('Minimum request count required before a latency or error-rate alert can fire.')
-@minValue(1)
-param minimumAlertRequestCount int = 20
-
-@description('Name of the existing Azure Container Registry.')
-param registryName string
-
-@description('Enable Azure Monitor alert rules and availability tests.')
-param shouldEnableMonitoring bool = true
-
-@description('Azure resource tags applied to every supported resource.')
-param tags object = {
-  application: 'sre-agent-enterprise-showcase'
-  environment: environmentName
-  managedBy: 'bicep'
-}
-
-@description('Name of the existing workload user-assigned managed identity.')
-param workloadIdentityName string
-
-var actionGroupActions = empty(actionGroupName)
-  ? []
-  : [
-      {
-        actionGroupId: resourceId('Microsoft.Insights/actionGroups', actionGroupName!)
-      }
-    ]
-var actionGroupIds = empty(actionGroupName)
-  ? []
-  : [
-      resourceId('Microsoft.Insights/actionGroups', actionGroupName!)
-    ]
-var applicationConfigurations = [
+@description('Per-application slugs and p95 latency objectives in milliseconds.')
+param applicationConfigurations array = [
   {
     latencyObjectiveMs: 450
     slug: 'retail-checkout'
@@ -140,6 +70,130 @@ var applicationConfigurations = [
   }
 ]
 
+@description('Name of the existing workspace-based Application Insights resource.')
+param applicationInsightsName string = 'appi-sre-mvp'
+
+@description('Availability alert and web-test settings.')
+param availabilityConfiguration object = {
+  alertEvaluationFrequency: 'PT5M'
+  alertSeverity: 1
+  alertWindowSize: 'PT5M'
+  expectedHttpStatusCode: 200
+  failedLocationCount: 2
+  frequencySeconds: 300
+  isAlertEnabled: true
+  isEnabled: true
+  isRetryEnabled: true
+  locations: [
+    {
+      Id: 'us-tx-sn1-azr'
+    }
+    {
+      Id: 'us-fl-mia-edge'
+    }
+  ]
+  shouldCheckSsl: true
+  shouldFollowRedirects: false
+  shouldParseDependentRequests: false
+  sslCertificateRemainingLifetimeDays: 7
+  timeoutSeconds: 30
+}
+
+@description('Name of the existing Container Apps environment.')
+param containerAppsEnvironmentName string = 'cae-sre-mvp'
+
+@description('Container App ingress, probe, resource, and scaling settings.')
+param containerAppConfiguration object = {
+  activeRevisionsMode: 'Single'
+  allowInsecureIngress: false
+  concurrentRequests: 20
+  cpuCores: '0.25'
+  ingressTransport: 'auto'
+  isExternalIngress: true
+  livenessInitialDelaySeconds: 10
+  livenessPeriodSeconds: 30
+  maximumReplicas: 2
+  memory: '0.5Gi'
+  minimumReplicas: 0
+  readinessInitialDelaySeconds: 5
+  readinessPeriodSeconds: 10
+  targetPort: 8080
+}
+
+@secure()
+@description('Fault-control key stored as a Container Apps secret. Override the generated MVP value for shared environments.')
+param demoApiKey string = uniqueString(resourceGroup().id, deployment().name)
+
+@description('Short environment name used in resource names and telemetry.')
+@minLength(2)
+@maxLength(12)
+param environmentName string = 'mvp'
+
+@description('Enable bounded fault injection in the non-production showcase.')
+param isFaultInjectionEnabled bool = false
+
+@description('Container image name and tag in the existing registry.')
+param imageNameAndTag string = 'sre-showcase:latest'
+
+@description('Azure region for application, alert, and availability resources.')
+param location string = resourceGroup().location
+
+@description('Scheduled-query alert evaluation and threshold settings.')
+param logAlertConfiguration object = {
+  errorRateThresholdPercentage: 5
+  errorSeverity: 1
+  evaluationFrequency: 'PT5M'
+  isEnabled: true
+  latencySeverity: 2
+  minimumFailingPeriods: 1
+  muteActionsDuration: 'PT15M'
+  numberOfEvaluationPeriods: 1
+  windowSize: 'PT5M'
+}
+
+@description('Application slugs that receive MVP latency, error, and availability monitoring.')
+param monitoredApplicationSlugs array = [
+  'retail-checkout'
+  'order-fulfillment'
+  'payments-api'
+  'banking-ledger'
+]
+
+@description('Minimum request count required before a latency or error-rate alert can fire.')
+@minValue(1)
+param minimumAlertRequestCount int = 20
+
+@description('Name of the existing Azure Container Registry.')
+param registryName string = take(
+  toLower(replace('sremvp${uniqueString(resourceGroup().id)}', '-', '')),
+  50
+)
+
+@description('Enable Azure Monitor alert rules and availability tests.')
+param shouldEnableMonitoring bool = true
+
+@description('Azure resource tags applied to every supported resource.')
+param tags object = {
+  application: 'sre-agent-enterprise-showcase'
+  environment: environmentName
+  managedBy: 'bicep'
+}
+
+@description('Name of the existing workload user-assigned managed identity.')
+param workloadIdentityName string = 'id-sre-mvp'
+
+var actionGroupActions = empty(actionGroupName)
+  ? []
+  : [
+      {
+        actionGroupId: resourceId('Microsoft.Insights/actionGroups', actionGroupName)
+      }
+    ]
+var actionGroupIds = empty(actionGroupName)
+  ? []
+  : [
+      resourceId('Microsoft.Insights/actionGroups', actionGroupName)
+    ]
 resource registry 'Microsoft.ContainerRegistry/registries@2023-11-01-preview' existing = {
   name: registryName
 }
@@ -172,12 +226,12 @@ resource applications 'Microsoft.App/containerApps@2024-03-01' = [
     properties: {
       managedEnvironmentId: containerAppsEnvironment.id
       configuration: {
-        activeRevisionsMode: 'Single'
+        activeRevisionsMode: containerAppConfiguration.activeRevisionsMode
         ingress: {
-          allowInsecure: false
-          external: true
-          targetPort: 8080
-          transport: 'auto'
+          allowInsecure: containerAppConfiguration.allowInsecureIngress
+          external: containerAppConfiguration.isExternalIngress
+          targetPort: containerAppConfiguration.targetPort
+          transport: containerAppConfiguration.ingressTransport
         }
         registries: [
           {
@@ -232,38 +286,38 @@ resource applications 'Microsoft.App/containerApps@2024-03-01' = [
                 type: 'Liveness'
                 httpGet: {
                   path: '/health/live'
-                  port: 8080
+                  port: containerAppConfiguration.targetPort
                   scheme: 'HTTP'
                 }
-                initialDelaySeconds: 10
-                periodSeconds: 30
+                initialDelaySeconds: containerAppConfiguration.livenessInitialDelaySeconds
+                periodSeconds: containerAppConfiguration.livenessPeriodSeconds
               }
               {
                 type: 'Readiness'
                 httpGet: {
                   path: '/health/ready'
-                  port: 8080
+                  port: containerAppConfiguration.targetPort
                   scheme: 'HTTP'
                 }
-                initialDelaySeconds: 5
-                periodSeconds: 10
+                initialDelaySeconds: containerAppConfiguration.readinessInitialDelaySeconds
+                periodSeconds: containerAppConfiguration.readinessPeriodSeconds
               }
             ]
             resources: {
-              cpu: json('0.25')
-              memory: '0.5Gi'
+              cpu: json(string(containerAppConfiguration.cpuCores))
+              memory: containerAppConfiguration.memory
             }
           }
         ]
         scale: {
-          maxReplicas: 2
-          minReplicas: minimumReplicas
+          maxReplicas: containerAppConfiguration.maximumReplicas
+          minReplicas: containerAppConfiguration.minimumReplicas
           rules: [
             {
               name: 'http'
               http: {
                 metadata: {
-                  concurrentRequests: '20'
+                  concurrentRequests: string(containerAppConfiguration.concurrentRequests)
                 }
               }
             }
@@ -285,31 +339,24 @@ resource availabilityTests 'Microsoft.Insights/webTests@2022-06-15' = [
     kind: 'standard'
     properties: {
       Description: 'External readiness check for ${application.slug}.'
-      Enabled: true
-      Frequency: 300
+      Enabled: availabilityConfiguration.isEnabled
+      Frequency: availabilityConfiguration.frequencySeconds
       Kind: 'standard'
-      Locations: [
-        {
-          Id: 'us-tx-sn1-azr'
-        }
-        {
-          Id: 'us-fl-mia-edge'
-        }
-      ]
+      Locations: availabilityConfiguration.locations
       Name: '${application.slug} readiness'
       Request: {
-        FollowRedirects: false
+        FollowRedirects: availabilityConfiguration.shouldFollowRedirects
         HttpVerb: 'GET'
-        ParseDependentRequests: false
+        ParseDependentRequests: availabilityConfiguration.shouldParseDependentRequests
         RequestUrl: 'https://${applications[index].properties.configuration.ingress.fqdn}/health/ready'
       }
-      RetryEnabled: true
+      RetryEnabled: availabilityConfiguration.isRetryEnabled
       SyntheticMonitorId: 'web-${application.slug}-${environmentName}'
-      Timeout: 30
+      Timeout: availabilityConfiguration.timeoutSeconds
       ValidationRules: {
-        ExpectedHttpStatusCode: 200
-        SSLCheck: true
-        SSLCertRemainingLifetimeCheck: 7
+        ExpectedHttpStatusCode: availabilityConfiguration.expectedHttpStatusCode
+        SSLCheck: availabilityConfiguration.shouldCheckSsl
+        SSLCertRemainingLifetimeCheck: availabilityConfiguration.sslCertificateRemainingLifetimeDays
       }
     }
   }
@@ -330,18 +377,18 @@ resource availabilityAlerts 'Microsoft.Insights/metricAlerts@2018-03-01' = [
       criteria: {
         'odata.type': 'Microsoft.Azure.Monitor.WebtestLocationAvailabilityCriteria'
         componentId: applicationInsights.id
-        failedLocationCount: 2
+        failedLocationCount: availabilityConfiguration.failedLocationCount
         webTestId: resourceId('Microsoft.Insights/webtests', 'web-${application.slug}-${environmentName}')
       }
       description: 'Readiness availability failed from both MVP test locations for ${application.slug}.'
-      enabled: true
-      evaluationFrequency: 'PT5M'
+      enabled: availabilityConfiguration.isAlertEnabled
+      evaluationFrequency: availabilityConfiguration.alertEvaluationFrequency
       scopes: [
         resourceId('Microsoft.Insights/webtests', 'web-${application.slug}-${environmentName}')
         applicationInsights.id
       ]
-      severity: 1
-      windowSize: 'PT5M'
+      severity: availabilityConfiguration.alertSeverity
+      windowSize: availabilityConfiguration.alertWindowSize
     }
     dependsOn: [
       availabilityTests
@@ -368,8 +415,8 @@ resource latencyAlerts 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = [
           {
             dimensions: []
             failingPeriods: {
-              minFailingPeriodsToAlert: 1
-              numberOfEvaluationPeriods: 1
+              minFailingPeriodsToAlert: logAlertConfiguration.minimumFailingPeriods
+              numberOfEvaluationPeriods: logAlertConfiguration.numberOfEvaluationPeriods
             }
             operator: 'GreaterThan'
             query: 'AppRequests | where AppRoleName == "${application.slug}" | summarize RequestCount=count(), P95=percentile(DurationMs, 95) | where RequestCount >= ${minimumAlertRequestCount} and P95 > ${application.latencyObjectiveMs}'
@@ -380,15 +427,15 @@ resource latencyAlerts 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = [
       }
       description: 'SRE-SHOWCASE ${application.slug} p95 latency exceeded ${application.latencyObjectiveMs} ms.'
       displayName: 'SRE-SHOWCASE ${application.slug} latency'
-      enabled: true
-      evaluationFrequency: 'PT5M'
-      muteActionsDuration: 'PT15M'
+      enabled: logAlertConfiguration.isEnabled
+      evaluationFrequency: logAlertConfiguration.evaluationFrequency
+      muteActionsDuration: logAlertConfiguration.muteActionsDuration
       scopes: [
         applicationInsights.id
       ]
-      severity: 2
+      severity: logAlertConfiguration.latencySeverity
       skipQueryValidation: false
-      windowSize: 'PT5M'
+      windowSize: logAlertConfiguration.windowSize
     }
   }
 ]
@@ -412,11 +459,11 @@ resource errorRateAlerts 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = [
           {
             dimensions: []
             failingPeriods: {
-              minFailingPeriodsToAlert: 1
-              numberOfEvaluationPeriods: 1
+              minFailingPeriodsToAlert: logAlertConfiguration.minimumFailingPeriods
+              numberOfEvaluationPeriods: logAlertConfiguration.numberOfEvaluationPeriods
             }
             operator: 'GreaterThan'
-            query: 'AppRequests | where AppRoleName == "${application.slug}" | summarize RequestCount=count(), FailedRequests=countif(Success == false) | extend ErrorRate=100.0 * FailedRequests / RequestCount | where RequestCount >= ${minimumAlertRequestCount} and ErrorRate > 5.0'
+            query: 'AppRequests | where AppRoleName == "${application.slug}" | summarize RequestCount=count(), FailedRequests=countif(Success == false) | extend ErrorRate=100.0 * FailedRequests / RequestCount | where RequestCount >= ${minimumAlertRequestCount} and ErrorRate > ${logAlertConfiguration.errorRateThresholdPercentage}'
             threshold: 0
             timeAggregation: 'Count'
           }
@@ -424,15 +471,15 @@ resource errorRateAlerts 'Microsoft.Insights/scheduledQueryRules@2023-12-01' = [
       }
       description: 'SRE-SHOWCASE ${application.slug} server error rate exceeded five percent.'
       displayName: 'SRE-SHOWCASE ${application.slug} errors'
-      enabled: true
-      evaluationFrequency: 'PT5M'
-      muteActionsDuration: 'PT15M'
+      enabled: logAlertConfiguration.isEnabled
+      evaluationFrequency: logAlertConfiguration.evaluationFrequency
+      muteActionsDuration: logAlertConfiguration.muteActionsDuration
       scopes: [
         applicationInsights.id
       ]
-      severity: 1
+      severity: logAlertConfiguration.errorSeverity
       skipQueryValidation: false
-      windowSize: 'PT5M'
+      windowSize: logAlertConfiguration.windowSize
     }
   }
 ]
@@ -443,8 +490,9 @@ output applicationInsightsResourceId string = applicationInsights.id
 @description('Application URLs for all 15 scenarios.')
 output applicationUrls array = [
   for (application, index) in applicationConfigurations: {
+    applicationUrl: 'https://${applications[index].properties.configuration.ingress.fqdn}/app'
     name: application.slug
-    url: 'https://${applications[index].properties.configuration.ingress.fqdn}'
+    serviceUrl: 'https://${applications[index].properties.configuration.ingress.fqdn}'
   }
 ]
 
